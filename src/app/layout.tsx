@@ -15,7 +15,7 @@ const mono = Geist_Mono({
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://pulse-fxze8.netlify.app"),
+  metadataBase: new URL(new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://pulse-fxze8.netlify.app").origin),
   title: {
     default: "PULSE вЂ” Р°РЅРѕРЅРёРјРЅС‹Р№ СЂР°Р·РіРѕРІРѕСЂ",
     template: "%s вЂ” PULSE",
