@@ -1,0 +1,110 @@
+﻿@import "tailwindcss";
+
+:root {
+  --background: #07090d;
+  --foreground: #e8eef6;
+  --accent: #8eb6ff;
+  --accent-hover: #a8c6ff;
+  --accent-dim: #6d92cf;
+  --accent-wash: #172234;
+}
+
+@theme inline {
+  --color-ink: #07090d;
+  --color-ink-2: #0c1117;
+  --color-ink-3: #05070a;
+  --color-panel: #111820;
+  --color-panel-2: #18212c;
+  --color-panel-3: #1d2836;
+  --color-line: #2a3544;
+  --color-line-2: #374861;
+  --color-text: #e8eef6;
+  --color-muted: #93a0b0;
+  --color-faint: #667484;
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-dim: var(--accent-dim);
+  --color-accent-wash: var(--accent-wash);
+  --color-accent-ink: #071018;
+  --color-bubble: #1b2a41;
+  --color-danger: #e39a9a;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+html {
+  color-scheme: dark;
+  scroll-behavior: smooth;
+  background: #07090d;
+}
+
+body {
+  background:
+    radial-gradient(900px 460px at 100% -12%, rgba(142, 182, 255, 0.08), transparent 58%),
+    radial-gradient(700px 380px at 0% 0%, rgba(109, 146, 207, 0.05), transparent 60%),
+    #07090d;
+  color: var(--foreground);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+::selection {
+  background: rgba(142, 182, 255, 0.28);
+  color: #fff;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2a3544 transparent;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.72);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+.pulse-ring {
+  animation: pulse-ring 2.4s ease-out infinite;
+}
+
+.pattern-stars {
+  background-image:
+    radial-gradient(1.4px 1.4px at 20% 24%, rgba(255, 255, 255, 0.75), transparent 100%),
+    radial-gradient(1.2px 1.2px at 72% 68%, rgba(255, 255, 255, 0.55), transparent 100%),
+    radial-gradient(1px 1px at 44% 88%, rgba(255, 255, 255, 0.45), transparent 100%),
+    radial-gradient(1.6px 1.6px at 86% 32%, rgba(255, 255, 255, 0.5), transparent 100%);
+  background-size: 180px 180px, 140px 140px, 220px 220px, 260px 260px;
+  background-repeat: repeat;
+}
+
+.pattern-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 28px 28px, 28px 28px;
+}
+
+.pattern-noise {
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .pulse-ring {
+    animation: none;
+    opacity: 0.35;
+  }
+}
+
+/* Плашка Netlify на бесплатном тарифе — не показываем поверх интерфейса. */
+#nl-badge-frame {
+  display: none !important;
+}
