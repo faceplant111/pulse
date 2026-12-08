@@ -136,6 +136,11 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
   const [safetyHidden, setSafetyHidden] = useState(false);
   const [gate, setGate] = useState<{ id: string; salt: string; difficulty: number } | null>(null);
   const [gateProgress, setGateProgress] = useState(0);
+  const [queueNow, setQueueNow] = useState<number | null>(null);
+  const [nowTs, setNowTs] = useState(0);
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const [notifyState, setNotifyState] = useState<NotificationPermission | "unsupported">("default");
+  const invitePath = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/invite/`;
   const [pendingStart, setPendingStart] = useState<{ mode: Mode; topic: CategoryId | null } | null>(null);
   const [customBg, setCustomBg] = useState<{ path: string; url: string } | null>(null);
   const [uploadingBg, setUploadingBg] = useState(false);
@@ -302,6 +307,17 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      if (typeof Notification === "undefined") {
+        setNotifyState("unsupported");
+        return;
+      }
+      setNotifyState(Notification.permission);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
       setSafetyHidden(window.localStorage.getItem("pulse:safety") === "1");
     }, 0);
     return () => window.clearTimeout(timer);
@@ -465,6 +481,7 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
       if (metaResult.error) setNotice(explain(metaResult.error.message));
       setMeta(firstRow(metaResult.data as Meta | Meta[] | null));
       if (!messageResult.error) setMessages((messageResult.data as Msg[] | null) ?? []);
+      setNowTs(Date.now());
       await supabase.rpc("mark_read", { p_conversation: conversationId });
       await loadContacts();
     };
@@ -478,8 +495,30 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
         (payload) => {
           const row = payload.new as Msg;
           setMessages((current) => (current.some((item) => item.id === row.id) ? current : [...current, row]));
+          if (
+            row.sender_id !== userId &&
+            document.hidden &&
+            typeof Notification !== "undefined" &&
+            Notification.permission === "granted"
+          ) {
+            const body =
+              row.kind === "image" ? "Прислал фото" : row.kind === "audio" ? "Прислал голосовое" : (row.body ?? "").slice(0, 120);
+            try {
+              new Notification("PULSE", { body, tag: conversationId });
+            } catch {
+              /* уведомления запрещены системой */
+            }
+          }
           void supabase.rpc("mark_read", { p_conversation: conversationId });
           void loadContacts();
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },
+        (payload) => {
+          const removed = (payload.old as { id?: string }).id;
+          if (removed) setMessages((current) => current.filter((item) => item.id !== removed));
         },
       )
       .subscribe();
@@ -1036,6 +1075,20 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
     window.location.reload();
   }
 
+  async function unsend(id: string) {
+    const { data, error } = await getSupabase().rpc("delete_message", { p_id: id });
+    if (error) {
+      setNotice(explain(error.message));
+      return;
+    }
+    if (data === true) {
+      setMessages((current) => current.filter((item) => item.id !== id));
+      track("unsend");
+    } else {
+      setNotice("Удалить можно только своё сообщение в первые 30 секунд.");
+    }
+  }
+
   function openContact(id: string) {
     setConversationId(id);
     setMessages([]);
@@ -1046,6 +1099,45 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
     clearStaged();
     setPhase("chat");
   }
+
+  useEffect(() => {
+    if (phase !== "home" || !profile) return;
+    const isInvite = window.location.pathname.replace(/\/$/, "").endsWith("/invite");
+    const code = new URLSearchParams(window.location.search).get("c");
+    if (!isInvite || !code) return;
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await getSupabase().rpc("start_chat_by_code", { p_code: code });
+      if (cancelled) return;
+      window.history.replaceState({}, "", `${window.location.pathname.replace(/\/invite\/?$/, "/") }`);
+      if (error) {
+        setNotice(explain(error.message));
+        return;
+      }
+      if (typeof data === "string") {
+        track("invite_open");
+        openContact(data);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [phase, profile]);
+
+  useEffect(() => {
+    if (phase !== "home" && phase !== "search") return;
+    let cancelled = false;
+    const load = async () => {
+      const { data } = await getSupabase().rpc("queue_count");
+      if (!cancelled && typeof data === "number") setQueueNow(data);
+    };
+    void load();
+    const timer = window.setInterval(load, 15000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [phase]);
 
   async function enterVoice() {
     if (!callRef.current) return;
@@ -1308,7 +1400,7 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
             <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-5 py-10">
               <h1 className="text-3xl font-medium tracking-tight">Поиск собеседника</h1>
               <p className="mt-3 text-sm leading-6 text-muted">
-                Регистрации нет. Очередь живая: пара появится, только если кто-то ещё ищет прямо сейчас.
+                Регистрации нет. {queueNow && queueNow > 0 ? `Сейчас ищут: ${queueNow}.` : "Очередь живая: пара появится, только если кто-то ещё ищет прямо сейчас."}
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-faint">Искать</span>
@@ -1660,6 +1752,15 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
                       )
                     ) : null}
                     {message.body ? <span className={message.kind && message.kind !== "text" ? "mt-2 block" : ""}>{message.body}</span> : null}
+                    {message.sender_id === userId && nowTs - new Date(message.created_at).getTime() < 30000 ? (
+                      <button
+                        type="button"
+                        onClick={() => void unsend(message.id)}
+                        className="mt-1 block text-[11px] text-faint transition-colors hover:text-text"
+                      >
+                        Удалить
+                      </button>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -2064,6 +2165,59 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
             <p className="mt-3 font-mono text-sm text-accent">{profile.code}</p>
 
             <div className="mt-4 border-t border-line pt-4">
+              <p className="text-xs uppercase tracking-[0.14em] text-faint">Уведомления</p>
+              {notifyState === "granted" ? (
+                <p className="mt-1 text-xs leading-5 text-muted">
+                  Включены: если вкладка свёрнута, увидишь новое сообщение.
+                </p>
+              ) : notifyState === "denied" ? (
+                <p className="mt-1 text-xs leading-5 text-faint">
+                  Запрещены в настройках браузера. Разреши их для сайта, если хочешь получать сообщения.
+                </p>
+              ) : notifyState === "unsupported" ? (
+                <p className="mt-1 text-xs leading-5 text-faint">Этот браузер не поддерживает уведомления.</p>
+              ) : (
+                <button
+                  type="button"
+                  className={`${ghost} mt-2`}
+                  onClick={() => {
+                    void Notification.requestPermission().then((value) => setNotifyState(value));
+                  }}
+                >
+                  Включить уведомления
+                </button>
+              )}
+            </div>
+
+            <div className="mt-4 border-t border-line pt-4">
+              <p className="text-xs uppercase tracking-[0.14em] text-faint">Позвать человека</p>
+              <p className="mt-1 text-xs leading-5 text-muted">
+                Ссылка откроет чат с тобой — даже если человек ещё не заходил.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <input
+                  readOnly
+                  value={typeof window === "undefined" ? "" : `${window.location.origin}${invitePath}?c=${profile.code}`}
+                  onFocus={(event) => event.currentTarget.select()}
+                  className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-ink px-3 font-mono text-xs text-muted outline-none"
+                />
+                <button
+                  type="button"
+                  className={ghost}
+                  onClick={() => {
+                    const link = `${window.location.origin}${invitePath}?c=${profile.code}`;
+                    void navigator.clipboard.writeText(link).then(() => {
+                      setInviteCopied(true);
+                      window.setTimeout(() => setInviteCopied(false), 2000);
+                    });
+                  }}
+                >
+                  {inviteCopied ? "Скопировано" : "Копировать"}
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-4 border-t border-line pt-4">
               <p className="text-xs uppercase tracking-[0.14em] text-faint">Почта для восстановления</p>
               {profile.contact_email ? (
                 <p className="mt-2 text-sm text-text">{profile.contact_email}</p>
@@ -2187,7 +2341,9 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
                     {profile.plan === "plus"
                       ? profile.plan_until
                         ? `Действует до ${new Date(profile.plan_until).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}`
-                        : "Бессрочный доступ. Поиск и переписка бесплатны навсегда."
+                        : profile.is_admin
+                          ? "Бессрочный доступ. Поиск и переписка бесплатны навсегда."
+                          : "Бета: Plus бесплатно для всех. Потом часть функций станет платной."
                       : "Косметика и удобство. Поиск и переписка бесплатны навсегда."}
                   </p>
                 </div>

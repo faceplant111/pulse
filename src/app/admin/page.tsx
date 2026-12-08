@@ -20,9 +20,20 @@ type Report = {
   reports_count: number;
 };
 
+type Stats = {
+  users_total: number;
+  users_today: number;
+  searches_today: number;
+  matches_today: number;
+  messages_today: number;
+  reports_open: number;
+  queue_now: number;
+};
+
 export default function AdminPage() {
   const [state, setState] = useState<"loading" | "guest" | "denied" | "ready">("loading");
   const [reports, setReports] = useState<Report[]>([]);
+  const [stats, setStats] = useState<Stats | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [onlyOpen, setOnlyOpen] = useState(true);
 
@@ -45,6 +56,8 @@ export default function AdminPage() {
       return;
     }
     setReports((data as Report[] | null) ?? []);
+    const { data: statsData } = await supabase.rpc("admin_stats");
+    setStats((Array.isArray(statsData) ? statsData[0] : statsData) as Stats | null);
     setState("ready");
   }, []);
 
@@ -87,6 +100,25 @@ export default function AdminPage() {
           Обновить
         </button>
       </div>
+
+      {state === "ready" && stats ? (
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            { label: "сейчас ищут", value: stats.queue_now },
+            { label: "зашли сегодня", value: stats.users_today },
+            { label: "поисков сегодня", value: stats.searches_today },
+            { label: "пар сегодня", value: stats.matches_today },
+            { label: "сообщений сегодня", value: stats.messages_today },
+            { label: "открытых жалоб", value: stats.reports_open },
+            { label: "всего аккаунтов", value: stats.users_total },
+          ].map((item) => (
+            <div key={item.label} className="rounded-lg border border-line bg-panel px-3 py-3">
+              <p className="font-mono text-xl text-text">{item.value}</p>
+              <p className="mt-0.5 text-xs text-faint">{item.label}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       {state === "loading" ? <p className="mt-8 text-sm text-muted">Загружаем…</p> : null}
       {state === "guest" ? (
