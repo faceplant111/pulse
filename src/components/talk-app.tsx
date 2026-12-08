@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "@/components/mark";
@@ -782,7 +782,7 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
           applicationServerKey: urlBase64ToUint8Array(key),
         }));
       const raw = subscription.toJSON();
-      if (!raw.endpoint || !raw.keys?.p256dh || !raw.keys?.auth) return false;
+      if (!raw.endpoint || !raw.keys?.p256dh || !raw.keys?.auth) return "Пустая подписка";
       await getSupabase().from("push_subscriptions").delete().eq("endpoint", raw.endpoint);
       const { error } = await getSupabase().from("push_subscriptions").insert({
         user_id: userId,
