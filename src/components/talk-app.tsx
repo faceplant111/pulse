@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "@/components/mark";
@@ -92,6 +92,15 @@ function firstRow<T>(data: T | T[] | null): T | null {
   return Array.isArray(data) ? (data[0] ?? null) : data;
 }
 
+function urlBase64ToUint8Array(base64String: string) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(base64);
+  const output = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) output[i] = raw.charCodeAt(i);
+  return output;
+}
+
 function explain(message: string) {
   const text = message.toLowerCase();
   if (text.includes("banned")) return "Аккаунт заблокирован модератором.";
@@ -140,7 +149,9 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
   const [nowTs, setNowTs] = useState(0);
   const [inviteCopied, setInviteCopied] = useState(false);
   const [notifyState, setNotifyState] = useState<NotificationPermission | "unsupported">("default");
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const invitePath = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/invite/`;
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const [pendingStart, setPendingStart] = useState<{ mode: Mode; topic: CategoryId | null } | null>(null);
   const [customBg, setCustomBg] = useState<{ path: string; url: string } | null>(null);
   const [uploadingBg, setUploadingBg] = useState(false);
@@ -752,6 +763,183 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
     setProfile((current) => (current ? { ...current, chat_bg: value } : current));
   }
 
+  async function enablePush() {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      setNotice("Этот браузер не поддерживает push.");
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    setNotifyState(permission);
+    if (permission !== "granted") return;
+    try {
+      const registration = await navigator.serviceWorker.register(`${basePath}/sw.js`, { scope: `${basePath}/` });
+      await navigator.serviceWorker.ready;
+      const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
+      if (!key) {
+        setNotice("Уведомления пока не настроены.");
+        return;
+      }
+      const existing = await registration.pushManager.getSubscription();
+      const subscription =
+        existing ??
+        (await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(key),
+        }));
+      const raw = subscription.toJSON();
+      if (!userId || !raw.endpoint || !raw.keys?.p256dh || !raw.keys?.auth) return;
+      await getSupabase().from("push_subscriptions").delete().eq("endpoint", raw.endpoint);
+      const { error } = await getSupabase().from("push_subscriptions").insert({
+        user_id: userId,
+        endpoint: raw.endpoint,
+        p256dh: raw.keys.p256dh,
+        auth: raw.keys.auth,
+      });
+      if (error) {
+        setNotice("Не удалось сохранить подписку.");
+        return;
+      }
+      setNotice("Уведомления включены. Придут, даже если браузер закрыт.");
+      track("push_on");
+    } catch {
+      setNotice("Не удалось включить уведомления.");
+    }
+  }
+
+  async function pushPeer(preview: string) {
+    if (!conversationId) return;
+    try {
+      const { data } = await getSupabase().auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+      void fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/push`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ conversationId, body: preview }),
+      });
+    } catch {
+      /* push не критичен */
+    }
+  }
+
+  async function shareChat() {
+    if (!messages.length) {
+      setNotice("Пока нечего показывать — напишите друг другу пару сообщений.");
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = 1080;
+    canvas.height = 1350;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.fillStyle = "#07090d";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const glow = ctx.createRadialGradient(220, -120, 40, 220, -120, 1000);
+    glow.addColorStop(0, "rgba(142,182,255,0.20)");
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#8eb6ff";
+    ctx.font = "600 46px system-ui, sans-serif";
+    ctx.fillText("PULSE", 80, 130);
+    ctx.fillStyle = "#93a0b0";
+    ctx.font = "28px system-ui, sans-serif";
+    ctx.fillText("анонимный разговор", 80, 178);
+
+    let y = 290;
+    ctx.font = "32px system-ui, sans-serif";
+    for (const message of messages.slice(-6)) {
+      const mine = message.sender_id === userId;
+      const text =
+        message.kind === "image" ? "фото" : message.kind === "audio" ? "голосовое" : message.body ?? "";
+      const lines = wrapText(ctx, text, 560);
+      const height = lines.length * 46 + 52;
+      const x = mine ? canvas.width - 80 - 640 : 80;
+      ctx.fillStyle = mine ? "#1c2a40" : "#11161d";
+      roundRect(ctx, x, y, 640, height, 28);
+      ctx.fill();
+      ctx.fillStyle = "#e8eef6";
+      lines.forEach((line, index) => ctx.fillText(line, x + 30, y + 58 + index * 46));
+      y += height + 28;
+      if (y > canvas.height - 260) break;
+    }
+
+    ctx.fillStyle = "#ebc37c";
+    ctx.font = "600 30px system-ui, sans-serif";
+    ctx.fillText("PULSE", 80, canvas.height - 96);
+    ctx.fillStyle = "#5b6776";
+    ctx.font = "26px system-ui, sans-serif";
+    ctx.fillText("анонимный чат · без регистрации", 80, canvas.height - 52);
+
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) return;
+    const file = new File([blob], "pulse-chat.png", { type: "image/png" });
+    try {
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: "PULSE" });
+        track("share_chat");
+        return;
+      }
+    } catch {
+      /* пользователь отменил — ниже просто скачаем */
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "pulse-chat.png";
+    link.click();
+    URL.revokeObjectURL(url);
+    track("share_chat");
+    setNotice("Картинка сохранена — можно отправить другу.");
+  }
+
+  async function exportData() {
+    const supabase = getSupabase();
+    const { data: threads } = await supabase.rpc("my_threads");
+    const rows = (threads as Contact[] | null) ?? [];
+    const conversations = [];
+    for (const thread of rows.slice(0, 50)) {
+      const { data: items } = await supabase
+        .from("messages")
+        .select("created_at, sender_id, body, kind")
+        .eq("conversation_id", thread.conversation_id)
+        .order("created_at", { ascending: true });
+      conversations.push({ peer: thread.peer_nickname, messages: items ?? [] });
+    }
+    const payload = {
+      exported_at: new Date().toISOString(),
+      profile: { nickname: profile?.nickname, code: profile?.code, plan: profile?.plan },
+      conversations,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "pulse-data.json";
+    link.click();
+    URL.revokeObjectURL(url);
+    setNotice("Данные сохранены в файл.");
+  }
+
+  async function deleteAccount() {
+    const supabase = getSupabase();
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return;
+    const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/account/delete`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) {
+      setNotice("Не удалось удалить аккаунт. Попробуй позже.");
+      return;
+    }
+    await supabase.auth.signOut();
+    window.location.href = `${basePath}/`;
+  }
+
   async function saveEmail() {
     const clean = emailDraft.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) {
@@ -902,6 +1090,7 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
     }
     setDraft("");
     track("message");
+    void pushPeer(text.slice(0, 140));
   }
 
   async function sendMedia(file: Blob, kind: "image" | "audio", extension: string, contentType: string) {
@@ -923,6 +1112,7 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
       }
       setDraft("");
       track("media", { kind });
+      void pushPeer(kind === "image" ? "Прислал фото" : "Прислал голосовое");
     } catch {
       setNotice("Файл не отправился. Нужен файл меньше 2 МБ.");
     } finally {
@@ -1629,6 +1819,17 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
                       className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-text hover:bg-panel"
                       onClick={() => {
                         setPeerMenu(false);
+                        void shareChat();
+                      }}
+                    >
+                      <ImageIcon className="size-4 text-muted" />
+                      Поделиться разговором
+                    </button>
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-text hover:bg-panel"
+                      onClick={() => {
+                        setPeerMenu(false);
                         goNext();
                       }}
                     >
@@ -2177,13 +2378,7 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
               ) : notifyState === "unsupported" ? (
                 <p className="mt-1 text-xs leading-5 text-faint">Этот браузер не поддерживает уведомления.</p>
               ) : (
-                <button
-                  type="button"
-                  className={`${ghost} mt-2`}
-                  onClick={() => {
-                    void Notification.requestPermission().then((value) => setNotifyState(value));
-                  }}
-                >
+                <button type="button" className={`${ghost} mt-2`} onClick={() => void enablePush()}>
                   Включить уведомления
                 </button>
               )}
@@ -2498,6 +2693,39 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
                 Выйти из браузера
               </button>
             </div>
+            <div className="mt-5 border-t border-line pt-4">
+              <p className="text-xs uppercase tracking-[0.14em] text-faint">Мои данные</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" className={ghost} onClick={() => void exportData()}>
+                  Скачать всё
+                </button>
+                {confirmDelete ? (
+                  <>
+                    <button
+                      type="button"
+                      className="inline-flex h-11 items-center justify-center rounded-lg border border-[#5b2a2a] px-4 text-sm text-[#e39a9a] hover:bg-[#241416]"
+                      onClick={() => void deleteAccount()}
+                    >
+                      Да, удалить навсегда
+                    </button>
+                    <button type="button" className={ghost} onClick={() => setConfirmDelete(false)}>
+                      Отмена
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="inline-flex h-11 items-center justify-center rounded-lg border border-line px-4 text-sm text-muted hover:bg-panel"
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    Удалить аккаунт
+                  </button>
+                )}
+              </div>
+              <p className="mt-2 text-xs leading-5 text-faint">
+                Удаление стирает переписку, контакты и профиль. Восстановить нельзя.
+              </p>
+            </div>
             <RestoreForm code={restoreCode} setCode={setRestoreCode} busy={restoring} onSubmit={restore} />
           </div>
         </div>
@@ -2537,6 +2765,33 @@ function RestoreForm({
       </div>
     </form>
   );
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (ctx.measureText(next).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.slice(0, 6);
 }
 
 function ThreadList({

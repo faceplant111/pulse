@@ -1,4 +1,4 @@
-name: Deploy PULSE
+﻿name: Deploy PULSE
 
 on:
   push:
@@ -28,6 +28,7 @@ jobs:
       - name: Build static export
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://wrrmvdsyzoabusdxlgez.supabase.co
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: BG209wrPCdYP1nVog0MgWWjltfk2HOVEIR9tmpd9e52zlMrDrB3Axokqa7H1co43FvWpgnpibXK5apgvfgZaG_k
           NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indycm12ZHN5em9hYnVzZHhsZ2V6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3OTcxMDIsImV4cCI6MjExMTM3MzEwMn0.l6my8sBF6ioFl9NkwbvN6Ju6FGH_fHbM1--UTNvaDOw
         run: |
           REPO="${{ github.event.repository.name }}"
