@@ -2390,6 +2390,9 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
               className="hidden"
               onChange={(event) => void onAvatar(event)}
             />
+            {notice ? (
+              <p className="mt-3 rounded-lg border border-line bg-panel px-3 py-2 text-xs text-text">{notice}</p>
+            ) : null}
             <div className="mt-3 flex gap-2">
               <input
                 id="nick-edit"
