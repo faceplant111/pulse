@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "@/components/mark";
@@ -323,9 +323,13 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
         return;
       }
       setNotifyState(Notification.permission);
-    }, 0);
+      if (Notification.permission === "granted") {
+        void ensurePushSubscription();
+      }
+    }, 1200);
     return () => window.clearTimeout(timer);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -763,22 +767,13 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
     setProfile((current) => (current ? { ...current, chat_bg: value } : current));
   }
 
-  async function enablePush() {
-    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-      setNotice("Этот браузер не поддерживает push.");
-      return;
-    }
-    const permission = await Notification.requestPermission();
-    setNotifyState(permission);
-    if (permission !== "granted") return;
+  async function ensurePushSubscription() {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return false;
+    const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
+    if (!key || !userId) return false;
     try {
       const registration = await navigator.serviceWorker.register(`${basePath}/sw.js`, { scope: `${basePath}/` });
       await navigator.serviceWorker.ready;
-      const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
-      if (!key) {
-        setNotice("Уведомления пока не настроены.");
-        return;
-      }
       const existing = await registration.pushManager.getSubscription();
       const subscription =
         existing ??
@@ -787,7 +782,7 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
           applicationServerKey: urlBase64ToUint8Array(key),
         }));
       const raw = subscription.toJSON();
-      if (!userId || !raw.endpoint || !raw.keys?.p256dh || !raw.keys?.auth) return;
+      if (!raw.endpoint || !raw.keys?.p256dh || !raw.keys?.auth) return false;
       await getSupabase().from("push_subscriptions").delete().eq("endpoint", raw.endpoint);
       const { error } = await getSupabase().from("push_subscriptions").insert({
         user_id: userId,
@@ -795,17 +790,24 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
         p256dh: raw.keys.p256dh,
         auth: raw.keys.auth,
       });
-      if (error) {
-        setNotice("Не удалось сохранить подписку.");
-        return;
-      }
-      setNotice("Уведомления включены. Придут, даже если браузер закрыт.");
-      track("push_on");
+      return !error;
     } catch {
-      setNotice("Не удалось включить уведомления.");
+      return false;
     }
   }
 
+  async function enablePush() {
+    if (typeof Notification === "undefined" || !("serviceWorker" in navigator)) {
+      setNotice("Этот браузер не поддерживает уведомления.");
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    setNotifyState(permission);
+    if (permission !== "granted") return;
+    const ok = await ensurePushSubscription();
+    setNotice(ok ? "Уведомления включены. Придут, даже если браузер закрыт." : "Не удалось включить уведомления.");
+    if (ok) track("push_on");
+  }
   async function pushPeer(preview: string) {
     if (!conversationId) return;
     try {
