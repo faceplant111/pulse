@@ -65,11 +65,13 @@ export function Landing({ onStart }: { onStart: () => void }) {
             <p className="font-mono text-xs uppercase tracking-[0.18em] text-faint">Темы</p>
             <ul className="mt-5 flex flex-wrap gap-2">
               {CATEGORIES.map((category) => (
-                <li
-                  key={category.id}
-                  className="rounded-full border border-line bg-panel px-3.5 py-1.5 text-sm text-muted transition-colors hover:border-line-2 hover:text-text"
-                >
-                  {category.title}
+                <li key={category.id}>
+                  <Link
+                    href={`/topic/${category.id}/`}
+                    className="inline-flex rounded-full border border-line bg-panel px-3.5 py-1.5 text-sm text-muted transition-colors hover:border-line-2 hover:text-text"
+                  >
+                    {category.title}
+                  </Link>
                 </li>
               ))}
               <li className="rounded-full border border-dashed border-line px-3.5 py-1.5 text-sm text-faint">

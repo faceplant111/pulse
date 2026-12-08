@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "@/components/mark";
@@ -217,6 +217,14 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
         setGenderDraft(row.gender);
         setPhase(row.age_ok && row.nickname ? "home" : "gate");
         await loadContacts();
+        if (!cancelled && row.age_ok && row.nickname) {
+          const wanted = new URLSearchParams(window.location.search).get("topic");
+          if (wanted && CATEGORIES.some((item) => item.id === wanted)) {
+            setTopicId(wanted as CategoryId);
+            setMode("topic");
+            setPhase("topics");
+          }
+        }
       } catch {
         if (!cancelled) {
           setNotice("Не удалось войти. Проверь интернет и обнови страницу.");
