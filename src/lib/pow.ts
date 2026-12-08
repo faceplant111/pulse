@@ -1,3 +1,5 @@
+﻿import { sha256Hex } from "@/lib/sha256";
+
 const WORKER_SOURCE = String.raw`
 function sha256Hex(message) {
   var K = [
@@ -88,6 +90,26 @@ self.onmessage = function (event) {
 };
 `;
 
+async function solveInline(
+  salt: string,
+  difficulty: number,
+  onProgress?: (attempts: number) => void,
+  timeoutMs = 30000,
+): Promise<string | null> {
+  const target = "0".repeat(difficulty);
+  let nonce = 0;
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    for (let i = 0; i < 4000; i += 1) {
+      if (sha256Hex(salt + nonce).startsWith(target)) return String(nonce);
+      nonce += 1;
+    }
+    onProgress?.(nonce);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return null;
+}
+
 /** Ищет nonce, при котором sha256(salt + nonce) начинается с нужного числа нулей. */
 export function solveChallenge(
   salt: string,
@@ -96,7 +118,7 @@ export function solveChallenge(
   timeoutMs = 30000,
 ): Promise<string | null> {
   if (typeof window === "undefined" || typeof Worker === "undefined") {
-    return Promise.resolve(null);
+    return solveInline(salt, difficulty, onProgress, timeoutMs);
   }
 
   return new Promise((resolve) => {
@@ -109,7 +131,11 @@ export function solveChallenge(
       settled = true;
       worker?.terminate();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
-      resolve(value);
+      if (value) {
+        resolve(value);
+        return;
+      }
+      void solveInline(salt, difficulty, onProgress, timeoutMs).then(resolve);
     };
 
     try {

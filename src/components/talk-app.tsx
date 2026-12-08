@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "@/components/mark";
@@ -90,6 +90,30 @@ const REPORTS = ["Спам", "Оскорбления", "Домогательст
 function firstRow<T>(data: T | T[] | null): T | null {
   if (!data) return null;
   return Array.isArray(data) ? (data[0] ?? null) : data;
+}
+
+async function copyText(value: string) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+    /* ниже запасной способ */
+  }
+  try {
+    const area = document.createElement("textarea");
+    area.value = value;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(area);
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 function urlBase64ToUint8Array(base64String: string) {
@@ -664,10 +688,11 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
       setNotice(explain(confirmError.message));
       return;
     }
-    setProfile((current) =>
+      setProfile((current) =>
       current ? { ...current, age_ok: true, nickname: saved, code_confirmed: true, gender: genderDraft } : current,
     );
-    setPhase("home");
+    setNotice("Ник сохранён.");
+    if (phase === "gate") setPhase("home");
   }
 
   async function saveGender(value: string | null) {
@@ -1218,12 +1243,13 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
   }
 
   async function copy(value: string, kind: "code" | "recovery") {
-    try {
-      await navigator.clipboard.writeText(value);
+    const done = await copyText(value);
+    if (done) {
       setCopied(kind);
-      window.setTimeout(() => setCopied(null), 1500);
-    } catch {
-      setCopied(null);
+      setNotice("Скопировано. Вставь в заметки или отправь себе.");
+      window.setTimeout(() => setCopied(null), 1800);
+    } else {
+      setNotice("Браузер не дал скопировать. Выдели код пальцем и скопируй вручную.");
     }
   }
 
@@ -1554,7 +1580,20 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
       <div className="flex min-h-0 flex-1">
         <aside className="hidden w-72 shrink-0 flex-col border-r border-line md:flex">
           <div className="border-b border-line p-3">
-            <button type="button" className={`${primary} w-full`} onClick={() => setPhase("home")}>
+            <button
+              type="button"
+              className={`${primary} w-full`}
+              onClick={() => {
+                setConversationId(null);
+                setMessages([]);
+                setMeta(null);
+                setReportOpen(false);
+                setReported(false);
+                setPeerMenu(false);
+                setChatMode("text");
+                setPhase("home");
+              }}
+            >
               Новый поиск
             </button>
           </div>
@@ -2403,9 +2442,13 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
                   className={ghost}
                   onClick={() => {
                     const link = `${window.location.origin}${invitePath}?c=${profile.code}`;
-                    void navigator.clipboard.writeText(link).then(() => {
-                      setInviteCopied(true);
-                      window.setTimeout(() => setInviteCopied(false), 2000);
+                    void copyText(link).then((ok) => {
+                      if (ok) {
+                        setInviteCopied(true);
+                        window.setTimeout(() => setInviteCopied(false), 2000);
+                      } else {
+                        setNotice("Браузер не дал скопировать — выдели ссылку и скопируй вручную.");
+                      }
                     });
                   }}
                 >
