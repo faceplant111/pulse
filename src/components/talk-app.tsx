@@ -341,6 +341,14 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
   }, [gate, pendingStart]);
 
   useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      void navigator.serviceWorker
+        .register(`${basePath}/sw.js`, { scope: `${basePath}/` })
+        .catch(() => undefined);
+    }
+  }, [basePath]);
+
+  useEffect(() => {
     const timer = window.setTimeout(() => {
       if (typeof Notification === "undefined") {
         setNotifyState("unsupported");
