@@ -16,6 +16,16 @@ const mono = Geist_Mono({
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 export const metadata: Metadata = {
+  icons: {
+    icon: [
+      { url: `${base}/favicon.ico`, sizes: "any" },
+      { url: `${base}/icon-32.png`, sizes: "32x32", type: "image/png" },
+      { url: `${base}/icon.png`, sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: `${base}/favicon.ico`,
+    apple: `${base}/apple-icon.png`,
+  },
+
   metadataBase: new URL(new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://pulsedate.online").origin),
   title: {
     default: "pulsedate — анонимный разговор",
