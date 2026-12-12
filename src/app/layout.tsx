@@ -16,24 +16,24 @@ const mono = Geist_Mono({
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://pulse-fxze8.netlify.app").origin),
+  metadataBase: new URL(new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://pulsedate.online").origin),
   title: {
-    default: "PULSE — анонимный разговор",
-    template: "%s — PULSE",
+    default: "pulsedate — анонимный разговор",
+    template: "%s — pulsedate",
   },
   description:
     "Найди незнакомца и поговори: свободно или по теме. Без регистрации, анкеты и ленты.",
   openGraph: {
     type: "website",
     locale: "ru_RU",
-    siteName: "PULSE",
-    title: "PULSE — анонимный разговор",
+    siteName: "pulsedate",
+    title: "pulsedate — анонимный разговор",
     description: "Собеседник за минуту: свободный поиск или тема по интересу. Без регистрации.",
-    images: [{ url: `${base}/og.png`, width: 1200, height: 630, alt: "PULSE" }],
+    images: [{ url: `${base}/og.png`, width: 1200, height: 630, alt: "pulsedate" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "PULSE — анонимный разговор",
+    title: "pulsedate — анонимный разговор",
     description: "Собеседник за минуту. Без регистрации и анкеты.",
     images: [`${base}/og.png`],
   },

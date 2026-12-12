@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://pulse-chat.example").replace(/\/$/, "");
+const base = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://pulsedate.online").replace(/\/$/, "");
 
 export const dynamic = "force-static";
 

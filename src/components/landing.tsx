@@ -112,7 +112,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
 
       <footer className="border-t border-line">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-6 py-7 text-xs text-faint md:flex-row md:items-center md:justify-between md:px-8">
-          <p>PULSE — анонимный чат</p>
+          <p>pulsedate — анонимный чат</p>
           <div className="flex flex-wrap items-center gap-5">
             <Link href="/rules/" className="hover:text-text">
               Правила

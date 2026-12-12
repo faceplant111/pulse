@@ -6,8 +6,8 @@ const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "PULSE — анонимный чат",
-    short_name: "PULSE",
+    name: "pulsedate — анонимный чат",
+    short_name: "pulsedate",
     description: "Собеседник за минуту: свободный поиск или тема по интересу.",
     start_url: `${base}/`,
     display: "standalone",

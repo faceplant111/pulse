@@ -372,7 +372,7 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
 
   useEffect(() => {
     const unread = contacts.reduce((sum, item) => sum + Number(item.unread || 0), 0);
-    document.title = unread > 0 ? `PULSE · ${unread}` : "Разговор — PULSE";
+    document.title = unread > 0 ? `pulsedate · ${unread}` : "Разговор — pulsedate";
   }, [contacts]);
 
   useEffect(() => {
@@ -551,7 +551,7 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
             const body =
               row.kind === "image" ? "Прислал фото" : row.kind === "audio" ? "Прислал голосовое" : (row.body ?? "").slice(0, 120);
             try {
-              new Notification("PULSE", { body, tag: conversationId });
+              new Notification("pulsedate", { body, tag: conversationId });
             } catch {
               /* уведомления запрещены системой */
             }
@@ -878,7 +878,7 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
 
     ctx.fillStyle = "#8eb6ff";
     ctx.font = "600 46px system-ui, sans-serif";
-    ctx.fillText("PULSE", 80, 130);
+    ctx.fillText("pulsedate", 80, 130);
     ctx.fillStyle = "#93a0b0";
     ctx.font = "28px system-ui, sans-serif";
     ctx.fillText("анонимный разговор", 80, 178);
@@ -903,17 +903,17 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
 
     ctx.fillStyle = "#ebc37c";
     ctx.font = "600 30px system-ui, sans-serif";
-    ctx.fillText("PULSE", 80, canvas.height - 96);
+    ctx.fillText("pulsedate", 80, canvas.height - 96);
     ctx.fillStyle = "#5b6776";
     ctx.font = "26px system-ui, sans-serif";
     ctx.fillText("анонимный чат · без регистрации", 80, canvas.height - 52);
 
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) return;
-    const file = new File([blob], "pulse-chat.png", { type: "image/png" });
+    const file = new File([blob], "pulsedate-chat.png", { type: "image/png" });
     try {
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: "PULSE" });
+        await navigator.share({ files: [file], title: "pulsedate" });
         track("share_chat");
         return;
       }
@@ -923,7 +923,7 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "pulse-chat.png";
+    link.download = "pulsedate-chat.png";
     link.click();
     URL.revokeObjectURL(url);
     track("share_chat");
@@ -952,7 +952,7 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "pulse-data.json";
+    link.download = "pulsedate-data.json";
     link.click();
     URL.revokeObjectURL(url);
     setNotice("Данные сохранены в файл.");
@@ -2582,7 +2582,7 @@ export function TalkApp({ onHome }: { onHome?: () => void }) {
                 <div className="bg-accent-wash px-4 py-3.5">
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-sm font-medium text-text">
-                      PULSE <span className="text-accent">Plus</span>
+                      pulsedate <span className="text-accent">Plus</span>
                     </p>
                     <span className="rounded-full border border-accent/40 px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] text-accent">
                       {profile.plan === "plus" ? "активен" : "$1.99 / мес"}

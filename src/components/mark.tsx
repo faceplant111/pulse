@@ -13,7 +13,7 @@ export function Wordmark({ href = "/", onClick }: { href?: string; onClick?: () 
   const inner = (
     <>
       <Mark className="size-4 text-accent" />
-      <span className="text-[13px] font-semibold tracking-[0.22em]">PULSE</span>
+      <span className="text-[13px] font-semibold tracking-[0.14em]">pulsedate</span>
     </>
   );
   if (onClick) {
