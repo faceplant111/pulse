@@ -75,7 +75,7 @@ as $$
   where q.matched_conversation_id is null
     and q.updated_at > now() - interval '45 seconds'
     and p.banned_at is null
-    and coalesce(p.suspended_until, now()) < now();
+    and (p.suspended_until is null or p.suspended_until < now());
 $$;
 
 revoke all on function public.queue_count() from public, anon;
@@ -218,7 +218,7 @@ begin
     and q.updated_at > now() - interval '45 seconds'
     and pp.nickname is not null
     and pp.banned_at is null
-    and coalesce(pp.suspended_until, now()) < now()
+    and (pp.suspended_until is null or pp.suspended_until < now())
     and (
       (p_mode = 'free' and q.mode = 'free')
       or (p_mode = 'topic' and q.mode = 'topic' and q.topic_id = topic)
