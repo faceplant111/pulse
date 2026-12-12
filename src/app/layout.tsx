@@ -18,12 +18,12 @@ const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 export const metadata: Metadata = {
   icons: {
     icon: [
-      { url: `${base}/favicon.ico`, sizes: "any" },
-      { url: `${base}/icon-32.png`, sizes: "32x32", type: "image/png" },
-      { url: `${base}/icon.png`, sizes: "512x512", type: "image/png" },
+      { url: `${base}/favicon-v3.ico`, sizes: "any" },
+      { url: `${base}/icon-32-v3.png`, sizes: "32x32", type: "image/png" },
+      { url: `${base}/icon-512-v3.png`, sizes: "512x512", type: "image/png" },
     ],
-    shortcut: `${base}/favicon.ico`,
-    apple: `${base}/apple-icon.png`,
+    shortcut: `${base}/favicon-v3.ico`,
+    apple: `${base}/apple-icon-v3.png`,
   },
 
   metadataBase: new URL(new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://pulsedate.online").origin),
