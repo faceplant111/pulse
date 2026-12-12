@@ -63,6 +63,29 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col font-sans text-text">
         <script dangerouslySetInnerHTML={{ __html: "if(self!==top){top.location=self.location}" }} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify([
+              {
+                "@context": "https://schema.org",
+                "@type": "WebSite",
+                name: "pulsedate",
+                url: base || "https://pulsedate.online",
+                inLanguage: "ru",
+                description:
+                  "Анонимный чат: свободный поиск или тема по интересу. Без регистрации и анкет.",
+              },
+              {
+                "@context": "https://schema.org",
+                "@type": "Organization",
+                name: "pulsedate",
+                url: base || "https://pulsedate.online",
+                logo: `${base}/icon-512-v3.png`,
+              },
+            ]),
+          }}
+        />
         <SecurityWorker />
         {children}
       </body>
