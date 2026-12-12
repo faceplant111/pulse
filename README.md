@@ -42,7 +42,7 @@ npm run build
 
 ## Где живёт сайт
 
-- Основной адрес: https://faceplant111.github.io/pulse/
+- Основной адрес: https://pulsedate.online/
 - Хостинг: GitHub Pages, сборка через GitHub Actions при пуше в `main`.
 - Выкладка: `powershell -ExecutionPolicy Bypass -File .tools\deploy-github.ps1 -Message "что изменилось"`
 - Запасной адрес (архив): https://pulse-fxze8.netlify.app
