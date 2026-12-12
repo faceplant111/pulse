@@ -1,0 +1,36 @@
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Сайт отвечает
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 https://faceplant111.github.io/pulse/)
+          echo "site=$code"
+          test "$code" = "200"
+
+      - name: База отвечает
+        env:
+          ANON: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indycm12ZHN5em9hYnVzZHhsZ2V6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3OTcxMDIsImV4cCI6MjExMTM3MzEwMn0.l6my8sBF6ioFl9NkwbvN6Ju6FGH_fHbM1--UTNvaDOw
+        run: |
+          health=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 -H "apikey: $ANON" https://wrrmvdsyzoabusdxlgez.supabase.co/auth/v1/health)
+          echo "auth=$health"
+          test "$health" = "200"
+          touch=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 \
+            -X POST "https://wrrmvdsyzoabusdxlgez.supabase.co/rest/v1/rpc/login_email_for" \
+            -H "apikey: $ANON" -H "authorization: Bearer $ANON" -H "content-type: application/json" \
+            -d '{"p_code":"keepalive"}')
+          echo "db=$touch"
+          test "$touch" = "200"
+
+      - name: Релей отвечает
+        run: |
+          body=$(curl -s --max-time 20 -X POST https://wrrmvdsyzoabusdxlgez.supabase.co/functions/v1/turn)
+          echo "$body" | head -c 200
+          echo "$body" | grep -q "iceServers"
