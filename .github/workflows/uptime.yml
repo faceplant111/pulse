@@ -11,7 +11,7 @@ jobs:
     steps:
       - name: Сайт отвечает
         run: |
-          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 https://faceplant111.github.io/pulse/)
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 https://pulsedate.online/)
           echo "site=$code"
           test "$code" = "200"
 
