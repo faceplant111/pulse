@@ -76,7 +76,7 @@ export default function PrivacyPage() {
       </main>
       <footer className="border-t border-line">
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between px-6 py-6 text-xs text-faint">
-          <p>PULSE</p>
+          <p>pulsedate</p>
           <Link href="/rules/" className="hover:text-text">
             Правила
           </Link>

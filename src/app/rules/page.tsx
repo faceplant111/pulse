@@ -68,7 +68,7 @@ export default function RulesPage() {
       </main>
       <footer className="border-t border-line">
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between px-6 py-6 text-xs text-faint">
-          <p>PULSE</p>
+          <p>pulsedate</p>
           <Link href="/privacy/" className="hover:text-text">
             Конфиденциальность
           </Link>
